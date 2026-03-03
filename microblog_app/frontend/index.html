@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Микроблогтар әлеуметтік желісі</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-blog"></i> Микроблогтар әлеуметтік желісі</h1>
+            <div class="header-subtitle">Соңғы жаңалықтар мен оқиғалар</div>
+        </header>
+
+        <!-- Кіру экраны -->
+        <div id="login-screen" class="card">
+            <div class="login-header">
+                <i class="fas fa-sign-in-alt login-icon"></i>
+                <h2>Жүйеге кіру</h2>
+            </div>
+
+            <!-- Қарапайым кіру -->
+            <div class="form-group">
+                <label for="username"><i class="fas fa-user"></i> Пайдаланушы аты</label>
+                <input type="text" id="username" placeholder="Пайдаланушы атыңызды енгізіңіз">
+            </div>
+
+            <button id="login-btn" class="login-button">
+                <i class="fas fa-sign-in-alt"></i> Кіру
+            </button>
+
+            <div class="test-users-info">
+                <p><i class="fas fa-info-circle"></i> Сынақ пайдаланушылары:</p>
+                <div class="test-users">
+                    <span class="user-tag">@alex</span>
+                    <span class="user-tag">@maria</span>
+                    <span class="user-tag">@demo</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Негізгі экран (әдепкі бойынша жасырын) -->
+        <div id="main-screen" class="hidden">
+            <!-- Пайдаланушы туралы ақпарат -->
+            <div class="user-info card">
+                <div class="user-avatar" id="user-avatar">П</div>
+                <div class="user-details">
+                    <div class="user-name" id="user-name">Пайдаланушы</div>
+                    <div id="user-username" class="post-time">
+                        <i class="fas fa-at"></i> @username
+                    </div>
+                </div>
+                <div class="user-actions">
+                    <button id="logout-btn" class="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Шығу
+                    </button>
+                </div>
+            </div>
+
+            <!-- Жаңа жазба жасау -->
+            <div class="card post-editor">
+                <h2><i class="fas fa-pen"></i> Жаңа жазба жасау</h2>
+                <div class="form-group">
+                    <textarea id="post-content" placeholder="Сізде не жаңалық? 🚀"></textarea>
+                </div>
+                <div class="image-upload">
+                    <input type="file" id="image-input" class="file-input" accept="image/*">
+                    <button id="upload-btn" class="upload-btn">
+                        <i class="fas fa-camera"></i> Сурет қосу
+                    </button>
+                    <button id="remove-image-btn" class="remove-btn" style="display: none;">
+                        <i class="fas fa-times"></i> Жою
+                    </button>
+                    <img id="image-preview" class="image-preview">
+                </div>
+                <button id="create-post-btn" class="publish-btn">
+                    <i class="fas fa-paper-plane"></i> Жариялау
+                </button>
+            </div>
+
+            <!-- Жаңалықтар таспасы -->
+            <div class="card">
+                <div class="feed-header">
+                    <h2><i class="fas fa-newspaper"></i> Жаңалықтар таспасы</h2>
+                    <button id="refresh-feed" class="refresh-btn">
+                        <i class="fas fa-sync-alt"></i> Жаңарту
+                    </button>
+                </div>
+                <div id="feed">
+                    <!-- Жазбалар осында қосылады -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Код JavaScript остается таким же, как в вашем предыдущем примере
+        // Просто добавлены новые обработчики для кнопки обновления
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Добавляем обработчик для кнопки обновления ленты
+            const refreshBtn = document.getElementById('refresh-feed');
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', async function() {
+                    if (!currentUser) return;
+                    try {
+                        showNotification('Лента жаңартылуда...', 'success');
+                        posts = await getFeed();
+                        await renderPosts();
+                    } catch (error) {
+                        console.error('Лентаны жаңарту қатесі:', error);
+                    }
+                });
+            }
+
+            // Добавляем небольшой скрипт для анимации кнопок
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    const rect = this.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+
+                    const ripple = document.createElement('span');
+                    ripple.style.left = x + 'px';
+                    ripple.style.top = y + 'px';
+                    ripple.classList.add('ripple');
+
+                    this.appendChild(ripple);
+
+                    setTimeout(() => {
+                        ripple.remove();
+                    }, 600);
+                });
+            });
+        });
+
+        // Добавляем CSS для эффекта ripple
+        const style = document.createElement('style');
+        style.textContent = `
+            .ripple {
+                position: absolute;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.3);
+                transform: scale(0);
+                animation: ripple-animation 0.6s linear;
+            }
+
+            @keyframes ripple-animation {
+                to {
+                    transform: scale(4);
+                    opacity: 0;
+                }
+            }
+
+            button {
+                position: relative;
+                overflow: hidden;
+            }
+
+            .login-header {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+
+            .login-icon {
+                font-size: 48px;
+                background: linear-gradient(135deg, #6366f1, #8b5cf6);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                margin-bottom: 15px;
+                display: block;
+            }
+
+            .test-users-info {
+                margin-top: 25px;
+                padding: 15px;
+                background: var(--bg-secondary);
+                border-radius: 12px;
+                border-left: 4px solid var(--primary-color);
+            }
+
+            .test-users {
+                display: flex;
+                gap: 10px;
+                margin-top: 10px;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .user-tag {
+                background: var(--card-color);
+                padding: 6px 12px;
+                border-radius: 20px;
+                font-size: 14px;
+                font-weight: 500;
+                border: 1px solid var(--border-color);
+                transition: all 0.3s;
+            }
+
+            .user-tag:hover {
+                background: var(--primary-color);
+                border-color: var(--primary-color);
+                transform: translateY(-2px);
+            }
+
+            .feed-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 25px;
+            }
+
+            .refresh-btn {
+                background: var(--bg-secondary);
+                border: 2px solid var(--border-color);
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+
+            .refresh-btn:hover {
+                background: var(--primary-color);
+                border-color: var(--primary-color);
+            }
+
+            .header-subtitle {
+                color: var(--text-secondary);
+                font-size: 16px;
+                margin-top: 5px;
+                font-weight: 400;
+            }
+
+            .post-editor {
+                background: linear-gradient(145deg, #1e293b, #1a2436);
+            }
+
+            .remove-btn {
+                background: linear-gradient(135deg, #ef4444, #dc2626);
+            }
+
+            .publish-btn {
+                width: 100%;
+                margin-top: 15px;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Бэкендпен байланыс үшін API функциялары
+        const API_BASE = 'http://127.0.0.1:8000/api';
+
+        async function apiRequest(endpoint, options = {}) {
+            try {
+                console.log(`🔄 API сұранысы: ${endpoint}`);
+
+                // Убедитесь, что endpoint начинается со слеша
+                if (!endpoint.startsWith('/')) {
+                    endpoint = '/' + endpoint;
+                }
+
+                // Автоматически добавляем /api/ если его нет
+                if (!endpoint.startsWith('/api/') &&
+                    !endpoint.startsWith('/uploads/') &&
+                    endpoint !== '/' &&
+                    !endpoint.includes('.') &&
+                    !endpoint.startsWith('/login') &&
+                    !endpoint.startsWith('/profile')) {
+                    endpoint = '/api' + endpoint;
+                }
+
+                const url = `http://127.0.0.1:8000${endpoint}`;
+                console.log(`🔗 Full URL: ${url}`);
+
+                const response = await fetch(url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers,
+                    },
+                    ...options,
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch {
+                        errorData = { error: errorText || `HTTP қатесі! статус: ${response.status}` };
+                    }
+                    throw new Error(errorData.error || `HTTP қатесі! статус: ${response.status}`);
+                }
+
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    return await response.json();
+                } else {
+                    return { success: true };
+                }
+            } catch (error) {
+                console.error('❌ API сұранысы сәтсіз аяқталды:', error);
+                throw error;
+            }
+        }
+
+        // Пайдаланушылармен жұмыс функциялары
+        async function loginUser(username) {
+            return await apiRequest('/login', {
+                method: 'POST',
+                body: JSON.stringify({ username })
+            });
+        }
+
+        async function getCurrentUser() {
+            return await apiRequest('/user');
+        }
+
+        async function logoutUser() {
+            return await apiRequest('/logout', {
+                method: 'POST'
+            });
+        }
+
+        // Жазбалармен жұмыс функциялары
+        async function createPost(content, imageFile = null) {
+            if (imageFile) {
+                const formData = new FormData();
+                formData.append('content', content);
+                formData.append('image', imageFile);
+
+                const response = await fetch(`${API_BASE}/posts`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch {
+                        errorData = { error: errorText };
+                    }
+                    throw new Error(errorData.error || `HTTP қатесі! статус: ${response.status}`);
+                }
+
+                return await response.json();
+            } else {
+                if (!content.trim()) {
+                    throw new Error('Жазба мазмұны бос болмауы керек');
+                }
+
+                const formData = new FormData();
+                formData.append('content', content);
+
+                const response = await fetch(`${API_BASE}/posts`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch {
+                        errorData = { error: errorText };
+                    }
+                    throw new Error(errorData.error || `HTTP қатесі! статус: ${response.status}`);
+                }
+
+                return await response.json();
+            }
+        }
+
+        async function getFeed() {
+            return await apiRequest('/feed');
+        }
+
+        async function likePost(postId) {
+            return await apiRequest(`/posts/${postId}/like`, {
+                method: 'POST'
+            });
+        }
+
+        async function repostPost(postId) {
+            return await apiRequest(`/posts/${postId}/repost`, {
+                method: 'POST'
+            });
+        }
+
+        // Пікірлермен жұмыс функциялары
+        async function getComments(postId) {
+            return await apiRequest(`/posts/${postId}/comments`);
+        }
+
+        async function addComment(postId, content) {
+            return await apiRequest(`/posts/${postId}/comments`, {
+                method: 'POST',
+                body: JSON.stringify({ content })
+            });
+        }
+
+        // Күй айнымалылары
+        let currentUser = null;
+        let posts = [];
+        let currentTheme = localStorage.getItem('theme') || 'light';
+        let currentImageFile = null;
+
+        // UI жұмысы үшін функциялар
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        function showMainScreen() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-screen').classList.remove('hidden');
+        }
+
+        function showLoginScreen() {
+            document.getElementById('main-screen').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+        }
+
+        function updateUserInfo() {
+            if (currentUser) {
+                const displayName = currentUser.profile?.display_name || currentUser.username;
+                document.getElementById('user-avatar').textContent = displayName.charAt(0).toUpperCase();
+                document.getElementById('user-name').textContent = displayName;
+                document.getElementById('user-username').textContent = `@${currentUser.username}`;
+            }
+        }
+
+        function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            currentTheme = theme;
+
+            const themeToggle = document.getElementById('theme-toggle');
+            if (themeToggle) {
+                const icon = theme === 'dark' ? '☀️' : '🌙';
+                const text = theme === 'dark' ? 'Ашық тема' : 'Қараңғы тема';
+                themeToggle.innerHTML = `${icon} ${text}`;
+            }
+        }
+
+        // Сурет жүктеу функциялары
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                // Файл өлшемін тексеру (5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    showNotification('Сурет 5MB-тан аз болуы керек', 'error');
+                    return;
+                }
+
+                // Файл түрін тексеру
+                const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+                if (!allowedTypes.includes(file.type)) {
+                    showNotification('Тек суреттер рұқсат етілген: JPG, PNG, GIF', 'error');
+                    return;
+                }
+
+                currentImageFile = file;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imagePreview = document.getElementById('image-preview');
+                    const removeImageBtn = document.getElementById('remove-image-btn');
+
+                    imagePreview.src = e.target.result;
+                    imagePreview.style.display = 'block';
+                    if (removeImageBtn) {
+                        removeImageBtn.style.display = 'inline-block';
+                    }
+                };
+                reader.readAsDataURL(file);
+
+                showNotification('Сурет жүктелді', 'success');
+            }
+        }
+
+        function clearImagePreview() {
+            const imagePreview = document.getElementById('image-preview');
+            const removeImageBtn = document.getElementById('remove-image-btn');
+            const imageInput = document.getElementById('image-input');
+
+            imagePreview.style.display = 'none';
+            imagePreview.src = '';
+            currentImageFile = null;
+            imageInput.value = '';
+            if (removeImageBtn) {
+                removeImageBtn.style.display = 'none';
+            }
+        }
+
+        function toggleTheme() {
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            applyTheme(newTheme);
+        }
+
+        async function handleLogin() {
+            const username = document.getElementById('username').value.trim();
+
+            if (!username) {
+                showNotification('Пайдаланушы атын енгізіңіз', 'error');
+                return;
+            }
+
+            try {
+                showNotification('Жүйеге кіру...', 'success');
+                const user = await loginUser(username);
+                currentUser = user;
+                updateUserInfo();
+                showMainScreen();
+                posts = await getFeed();
+                await renderPosts();
+                document.getElementById('username').value = '';
+                showNotification(`Қош келдіңіз, ${user.profile.display_name}!`, 'success');
+            } catch (error) {
+                showNotification(error.message || 'Кіру қатесі', 'error');
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await logoutUser();
+                currentUser = null;
+                posts = [];
+                showLoginScreen();
+                showNotification('Сіз жүйеден шықтыңыз', 'success');
+            } catch (error) {
+                showNotification('Шығу қатесі', 'error');
+            }
+        }
+
+        // Обновленная функция renderPosts с комментариями
+        async function renderPosts() {
+            const feed = document.getElementById('feed');
+            feed.innerHTML = '';
+
+            if (posts.length === 0) {
+                feed.innerHTML = '<p style="text-align: center; color: var(--text-secondary);">Көрсету үшін жазбалар жоқ</p>';
+                return;
+            }
+
+            for (const post of posts) {
+                const postElement = document.createElement('div');
+                postElement.className = 'post';
+                const postDate = new Date(post.created_at).toLocaleString('kk-KZ');
+
+                postElement.innerHTML = `
+                    <div class="post-header">
+                        <div class="avatar">${post.author_name?.charAt(0) || 'П'}</div>
+                        <div>
+                            <div class="post-author">${post.author_name || 'Белгісіз автор'}</div>
+                            <div class="post-time">${postDate}</div>
+                        </div>
+                    </div>
+                    ${post.content ? `<div class="post-content">${post.content}</div>` : ''}
+                    ${post.image_url ? `
+                        <img src="http://127.0.0.1:8000${post.image_url}" class="post-image">
+                    ` : ''}
+                    <div class="post-stats">
+                        <span>❤️ ${post.stats?.likes_count || 0}</span>
+                        <span>🔄 ${post.stats?.reposts_count || 0}</span>
+                        <span>💬 ${post.stats?.comments_count || 0}</span>
+                    </div>
+                    <div class="post-actions">
+                        <button class="action-btn" onclick="handleLike('${post._id}')">❤️ Ұнату</button>
+                        <button class="action-btn" onclick="handleRepost('${post._id}')">🔄 Репост</button>
+                        <button class="action-btn" onclick="toggleComments('${post._id}')">💬 Пікір</button>
+                    </div>
+                    <div id="comments-${post._id}" class="comments-section" style="display: none;">
+                        <div class="add-comment">
+                            <input type="text" id="comment-input-${post._id}" class="comment-input" placeholder="Пікіріңізді жазыңыз...">
+                            <button class="action-btn" onclick="submitComment('${post._id}')">Жіберу</button>
+                        </div>
+                        <div id="comments-list-${post._id}" class="comments-list">
+                            <!-- Комментарии загружаются здесь -->
+                        </div>
+                    </div>
+                `;
+
+                feed.appendChild(postElement);
+            }
+        }
+
+        // Функции для работы с комментариями
+        function toggleComments(postId) {
+            const commentsSection = document.getElementById(`comments-${postId}`);
+            if (commentsSection.style.display === 'none') {
+                commentsSection.style.display = 'block';
+                loadCommentsForPost(postId);
+            } else {
+                commentsSection.style.display = 'none';
+            }
+        }
+
+        async function loadCommentsForPost(postId) {
+            try {
+                const commentsList = document.getElementById(`comments-list-${postId}`);
+                const comments = await getComments(postId);
+
+                if (comments.length === 0) {
+                    commentsList.innerHTML = '<p style="text-align: center; color: var(--text-secondary);">Әлі пікірлер жоқ</p>';
+                    return;
+                }
+
+                commentsList.innerHTML = comments.map(comment => `
+                    <div class="comment">
+                        <div class="comment-header">
+                            <strong>${comment.author_name || 'Пайдаланушы'}</strong>
+                            <span class="comment-time">${new Date(comment.created_at).toLocaleString('kk-KZ')}</span>
+                        </div>
+                        <div class="comment-content">${comment.content}</div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Комментарийлерді жүктеу қатесі:', error);
+                const commentsList = document.getElementById(`comments-list-${postId}`);
+                commentsList.innerHTML = '<p style="text-align: center; color: var(--error-color);">Пікірлерді жүктеу қатесі</p>';
+            }
+        }
+
+        // Добавление комментария
+        async function submitComment(postId) {
+            const commentInput = document.getElementById(`comment-input-${postId}`);
+            const content = commentInput.value.trim();
+
+            if (!content) {
+                showNotification('Пікір бос болмауы керек', 'error');
+                return;
+            }
+
+            if (!currentUser) {
+                showNotification('Алдымен жүйеге кіріңіз', 'error');
+                return;
+            }
+
+            try {
+                await addComment(postId, content);
+                commentInput.value = '';
+                showNotification('Пікір қосылды!', 'success');
+
+                // Перезагружаем комментарии
+                await loadCommentsForPost(postId);
+
+                // Обновляем счетчик комментариев в посте
+                posts = await getFeed();
+                await renderPosts();
+            } catch (error) {
+                showNotification(error.message || 'Пікір қосу қатесі', 'error');
+            }
+        }
+
+        window.handleLike = async (postId) => {
+            if (!currentUser) {
+                showNotification('Алдымен жүйеге кіріңіз', 'error');
+                return;
+            }
+            try {
+                const result = await likePost(postId);
+                showNotification(result.message, 'success');
+                posts = await getFeed();
+                await renderPosts();
+            } catch (error) {
+                showNotification(error.message || 'Ұнату қатесі', 'error');
+            }
+        };
+
+        window.handleRepost = async (postId) => {
+            if (!currentUser) {
+                showNotification('Алдымен жүйеге кіріңіз', 'error');
+                return;
+            }
+            try {
+                await repostPost(postId);
+                posts = await getFeed();
+                await renderPosts();
+                showNotification('Жазба репостталды!', 'success');
+            } catch (error) {
+                showNotification(error.message || 'Репост қатесі', 'error');
+            }
+        };
+
+        // Обработчики событий
+        document.addEventListener('DOMContentLoaded', function() {
+            // Сурет жүктеу обработчиктері
+            document.getElementById('upload-btn').addEventListener('click', function() {
+                document.getElementById('image-input').click();
+            });
+
+            document.getElementById('image-input').addEventListener('change', handleImageUpload);
+
+            document.getElementById('remove-image-btn').addEventListener('click', clearImagePreview);
+
+            // Жариялау батырмасы
+            document.getElementById('create-post-btn').addEventListener('click', async function() {
+                const content = document.getElementById('post-content').value.trim();
+
+                if (!content && !currentImageFile) {
+                    showNotification('Жазба бос болмауы керек', 'error');
+                    return;
+                }
+
+                try {
+                    console.log('📝 Жазба жасалуда...');
+                    await createPost(content, currentImageFile);
+                    document.getElementById('post-content').value = '';
+                    clearImagePreview();
+
+                    // Таспаны жаңарту
+                    posts = await getFeed();
+                    await renderPosts();
+
+                    showNotification('Жазба жарияланды!', 'success');
+                } catch (error) {
+                    console.error('Жазба жасау қатесі:', error);
+                    showNotification(error.message || 'Жазба жасау қатесі', 'error');
+                }
+            });
+
+            // Обработчики...
+            document.getElementById('login-btn').addEventListener('click', handleLogin);
+            document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+        });
+
+        // Жүктелу кезінде инициализация
+        document.addEventListener('DOMContentLoaded', async () => {
+            applyTheme(currentTheme);
+            try {
+                const user = await getCurrentUser();
+                if (user) {
+                    currentUser = user;
+                    updateUserInfo();
+                    showMainScreen();
+                    posts = await getFeed();
+                    await renderPosts();
+                }
+            } catch (error) {
+                console.log('Белсенді пайдаланушы сессиясы жоқ');
+            }
+        });
+    </script>
+</body>
+</html>
